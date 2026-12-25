@@ -1,13 +1,4 @@
-// T PRO plain line follower (25 Dec 2026). No maze, no path memory, no encoders: PD on the ARC8 only.
-// Same control loop as the "Line follower simulator" page, run at the page's 2 ms step so KP / KD carry over 1:1.
-// Pins: ../PINS_AND_CONNECTIONS.txt (same glue as MAZE_FW/src/main.cpp).
-//
-// KEY (PA0, or GO on v5):
-//   press 1  -> 1 s later the robot wiggles on the line for ~2 s to calibrate (set it on the line first)
-//   press 2  -> 1 s later it runs
-//   press during calibration or a run -> stop
-// Blue LED: slow blink = needs calibration, solid = calibrated and ready, fast blink = running.
-// Red LED: on = finished in the box; blinking with blue = battery low (stopped for good).
+
 #include <Arduino.h>
 
 // ---------------------------------------------------------------- settings (tuned, see bottom of file)
@@ -50,7 +41,7 @@ static const float BAT_STOP = 6.2f, BAT_STOP_RUN = 5.8f;   // 2S LiFePO4, no BMS
 static const float V_MOTOR_MAX = 99.0f;                    // no cap: motors get full battery voltage (was 7.3 V)
 static const int MOT_L = +1, MOT_R = -1;                   // right motor mounted mirrored
 
-// ---------------------------------------------------------------- motors
+// motors
 static HardwareTimer* pwmTim;
 static void motorsInit() {
   pinMode(PIN_AIN1, OUTPUT); pinMode(PIN_AIN2, OUTPUT);
@@ -82,7 +73,7 @@ static void drive(float l, float r) {     // called once per 2 ms step
 }
 static void motorsOff() { cmdL = cmdR = 0; motorSet(0, 0); motorSet(1, 0); }
 
-// ---------------------------------------------------------------- sensors
+// sensors
 static float lo[8], hi[8];
 static bool calibrated = false;
 static float v[8];                         // 0 = floor, 1 = line
@@ -95,13 +86,13 @@ static void readSensors() {
   }
 }
 
-// ---------------------------------------------------------------- LEDs, battery
+// LEDs, battery
 static void blue(bool on) { digitalWrite(PIN_BLUE, on ? LOW : HIGH); }
 static void red(bool on) { digitalWrite(PIN_FIN, on ? HIGH : LOW); }
 static float vbat = 0;
 static float readBattery() { return analogRead(PIN_BAT) * (3.3f / 4095.0f) * 3.0f; }
 
-// ---------------------------------------------------------------- states
+// states
 enum State { IDLE, WAIT_CAL, CAL, WAIT_RUN, RUN, DONE, LOWBAT };
 static State st = IDLE;
 static uint32_t stT = 0;                   // ms the state started
@@ -170,7 +161,7 @@ void setup() {
 void loop() {
   static uint32_t lastUs = micros();
   uint32_t nowUs = micros();
-  if (nowUs - lastUs < 2000) return;              // fixed 2 ms step (the simulator's DT)
+  if (nowUs - lastUs < 2000) return;             
   lastUs += 2000;
   if (nowUs - lastUs > 10000) lastUs = nowUs;     // fell behind: resync
   uint32_t ms = millis();
@@ -223,15 +214,3 @@ void loop() {
   red(finished);
 }
 
-// ---------------------------------------------------------------- tuning record
-// 25 Dec 2026, simulator page physics (2 ms step, 1st-order motor lag, IIT track tracing) with T PRO stats from WORKING_STATS.txt:
-//   sensor lead 120 mm, track 115 mm, ARC8 pitch 12 mm (as MAZE_FW brain), top speed 0.77 m/s at full PWM on 6 V (bench 4 Dec).
-// Grid of 2142 settings x 23 robots (motor lag 40/70/120 ms, top speed 0.65/0.77/0.90 m/s, noise 0.03/0.08,
-// lead 115/125 mm, track 110/120 mm), plus a 40 ms reversal ramp: every setting finished, so this pick is the
-// centre of the region whose KP / KD neighbours also all finish.
-//   result: 16.2 s nominal, 20.5 s worst case; top 0.76 m/s; peak sideways accel 2.6 m/s^2 (no wheel slip expected).
-//   BASE 0.9 = 16.8 s, 0.8 = 17.8 s, page firmware defaults (0.40 / 0.11 / 0.90) = 35.7 s.
-// 25 Dec 2026 (user: "max speed, no limits"; flashed version in _versions/2026-12-25_LFR_FW_runs_perfect):
-//   MIN_BASE 1.0, reversal ramp off, 7.3 V motor cap off; KP / KD kept. Sim 28/28 robots finish.
-//   On LiFePO4 (6.5 V) this gains ~0.3 s only: the motors are already at full duty. Sim at 1.05 m/s (2S LiPo uncapped) = 12.3 s.
-// Motor lag is an estimate: if it weaves on straights lower KP, if it overshoots corners raise KD.
